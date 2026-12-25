@@ -26,6 +26,10 @@ with 4 to 7 moves each: T-rex, knight, horse, centaur, woman, ogre, ape, mech an
 
 **Made a game with one?** [Publish it on Patch](#publish-it-on-patch).
 
+> **This is a fork of [Patch-gg/anymove](https://github.com/Patch-gg/anymove).** It adds Comfy Router as a second video
+> provider, a Windows setup script, one command per move and a converter for SkinTokens skeletons. Everything else is
+> Patch's work.
+
 ## before you start.
 
 - **You need:** an NVIDIA card (12 GB to train a reader, 24 GB is safer), Blender 5.x, Python 3.11 and a
@@ -127,6 +131,53 @@ clips on average):
 tools/film.sh dragon tailwhip h3max 1,2
 tools/capture.sh dragon runs/dragon/videos/tailwhip/s1/h3max.mp4 tailwhip
 ```
+
+### clips through Comfy Router instead of fal.
+
+`ANYMOVE_VIDEO_PROVIDER=comfy` sends the clip step through [Comfy Router](https://router.comfy.org)
+(`mocap/comfy.py`); fal stays the default. Put `COMFY_API_KEY=...` in `.env`. Router has MiniMax H3 (`h3`), Seedance
+2.5 (`seedance`) and Kling V3 (`kling`), but not H3 Max, so name the model:
+
+```bash
+ANYMOVE_VIDEO_PROVIDER=comfy tools/film.sh dragon tailwhip h3 1,2      # runs/dragon/videos/tailwhip/s1/h3.mp4
+```
+
+Every request is logged in `runs/comfy_log.jsonl` with Router's price estimate and, when Router reports it, the credits
+charged. `ANYMOVE_COMFY_BUDGET_USD=5` refuses a clip once the logged spend plus its estimate would pass $5.
+
+### windows setup and one command per move.
+
+[`windows/setup_anymove_windows.ps1`](windows/setup_anymove_windows.ps1) installs this fork into its own folder with its
+own Python environment. It needs an NVIDIA card, Git for Windows, Blender 5.x and Python 3.11 (or uv), and leaves ComfyUI
+and your other Python environments alone. Download the file, then:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File setup_anymove_windows.ps1 -Target C:\anymove
+```
+
+Then, in Git Bash, with your key after `COMFY_API_KEY=` in `.env`:
+
+```bash
+source anymove_env.sh
+tools/prep.sh dragon && tools/rig.sh dragon          # once per creature
+tools/new_move.sh dragon stomp "the dragon stomps its front legs, then stands still."
+```
+
+`new_move.sh` shows the price and asks before it sends a clip, then reads the joints, fits the skeleton, writes the GLB
+and prints pass or fail. Add `seedance` after the sentence for walks.
+
+### a skeleton from SkinTokens instead of by hand.
+
+`tools/skintokens_to_rig.py` turns the skeleton SkinTokens finds in ComfyUI into anymove's `rig.json`. Copy the closest
+example's `rig.json` into `assets/<name>/` first, then:
+
+```bash
+"$BLENDER" -b --factory-startup -P tools/compare_skeleton.py -- skintokens.glb assets/<name> auto
+.venv/Scripts/python.exe tools/skintokens_to_rig.py auto.json assets/<name>/rig.json biped assets/<name>/rig.json   # or quad
+tools/rig.sh <name> preview                          # look at it before you train
+```
+
+Trained and tested on one two-legged character. Wings aren't supported.
 
 ## your own creature.
 
